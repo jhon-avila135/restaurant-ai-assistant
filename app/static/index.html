@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Asistente de pedidos</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/chat.css">
+</head>
+<body>
+  <div class="layout">
+    <section class="chat" aria-label="Chat con el asistente">
+      <header class="chat__header">
+        <div class="brand">
+          <div class="brand__logo" aria-hidden="true">🔥</div>
+          <div>
+            <h1 id="restaurant-name">Asistente de pedidos</h1>
+            <p class="brand__status"><span class="dot"></span><span id="mode-label">En línea</span></p>
+          </div>
+        </div>
+        <button class="ghost-button" id="reset-button" type="button" title="Empezar una conversación nueva">Nuevo chat</button>
+      </header>
+
+      <div class="messages" id="messages" role="log" aria-live="polite"></div>
+
+      <div class="suggestions" id="suggestions">
+        <button type="button" data-text="¿Qué tienen en el menú?">Ver menú</button>
+        <button type="button" data-text="¿Cuál es el horario?">Horario</button>
+        <button type="button" data-text="¿Qué opciones vegetarianas tienen?">Opciones vegetarianas</button>
+        <button type="button" data-text="Quiero 2 seco de pollo y una limonada">Hacer un pedido</button>
+      </div>
+
+      <form class="composer" id="composer" autocomplete="off">
+        <input id="message-input" type="text" maxlength="1000" placeholder="Escribe tu mensaje…" aria-label="Mensaje" required>
+        <button type="submit" id="send-button" aria-label="Enviar">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z"/></svg>
+        </button>
+      </form>
+    </section>
+
+    <aside class="order" aria-label="Tu pedido">
+      <h2>Tu pedido</h2>
+      <p class="order__hint">Para retirar en el local</p>
+      <ul class="order__lines" id="order-lines"></ul>
+      <p class="order__empty" id="order-empty">Todavía no has agregado nada.</p>
+      <div class="order__total">
+        <span>Total</span>
+        <strong id="order-total">$0.00</strong>
+      </div>
+      <div class="order__placed" id="order-placed" hidden></div>
+    </aside>
+  </div>
+
+  <script src="/static/chat.js"></script>
+</body>
+</html>
