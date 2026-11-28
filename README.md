@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/jhon-avila135/restaurant-ai-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/jhon-avila135/restaurant-ai-assistant/actions/workflows/ci.yml)
 
-An AI ordering assistant for restaurants. Customers chat in natural language to see the menu, ask about hours and payments, and place pickup orders. The assistant uses **Claude with tool use**: the model decides what to do, while the backend owns the menu, the prices and the order, so totals are always exact.
+An AI ordering assistant for restaurants, on the web and on **WhatsApp**. Customers chat in natural language to see the menu, ask about hours and payments, and place pickup orders. The assistant uses **Claude with tool use**: the model decides what to do, while the backend owns the menu, the prices and the order, so totals are always exact.
 
 ![Chat with the order panel](docs/screenshot.png)
 
@@ -12,6 +12,7 @@ An AI ordering assistant for restaurants. Customers chat in natural language to 
 - Finds dishes by ingredient or diet ("vegetarian", "gluten free").
 - Builds the order step by step: add, change and remove items, with a live order panel.
 - Reads the order and total back, asks for the customer's name and pickup time, and saves the order only after an explicit confirmation.
+- Answers on **WhatsApp** through the official WhatsApp Business Cloud API, with the same assistant and order flow as the web chat.
 - Lets restaurant staff list placed orders through a token-protected endpoint.
 - Runs without an API key in **demo mode**, a scripted assistant that uses the same tools, so anyone can try it for free.
 
@@ -60,6 +61,27 @@ docker build -t restaurant-ai-assistant .
 docker run -p 8000:8000 --env-file .env -v restaurant-orders:/app/storage restaurant-ai-assistant
 ```
 
+## WhatsApp
+
+The same assistant answers on WhatsApp through Meta's official **WhatsApp Business Cloud API**. Each phone number gets its own conversation and order.
+
+```
+Customer on WhatsApp ──► Meta ──► POST /webhooks/whatsapp ──► assistant ──► Graph API ──► reply on WhatsApp
+```
+
+- **Signature check**: every webhook call must carry a valid `X-Hub-Signature-256` made with your app secret, so only Meta can talk to the bot.
+- **Fast acknowledgement**: the webhook answers Meta immediately and replies in the background, so slow AI answers never cause timeouts.
+- **No double replies**: Meta can deliver the same message twice; repeated message ids are answered once.
+- **Non-text messages** (audio, images, stickers) get a polite "text only" answer.
+
+Setup:
+
+1. In [Meta for Developers](https://developers.facebook.com/), create an app with the **WhatsApp** product and note the phone number id, an access token and the app secret.
+2. Set `WHATSAPP_VERIFY_TOKEN` (any random string you choose), `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` and `WHATSAPP_APP_SECRET`, and start the app on a public HTTPS address.
+3. In the WhatsApp configuration of the app, set the callback URL to `https://<your-domain>/webhooks/whatsapp`, enter the same verify token, and subscribe to the `messages` field.
+
+The WhatsApp channel is covered by tests that replay Meta's webhook payloads and check the exact Graph API request sent back.
+
 ## Configuration
 
 | Variable | Default | Purpose |
@@ -70,6 +92,11 @@ docker run -p 8000:8000 --env-file .env -v restaurant-orders:/app/storage restau
 | `DEMO_MODE` | `false` | Forces the demo assistant even when a key is set. |
 | `ADMIN_TOKEN` | empty | Enables `GET /api/orders` (header `X-Admin-Token`). Disabled when empty. |
 | `DATABASE_PATH` | `orders.db` | SQLite file for placed orders. |
+| `WHATSAPP_VERIFY_TOKEN` | empty | Token Meta sends when you register the webhook. |
+| `WHATSAPP_ACCESS_TOKEN` | empty | Token used to send messages through the Graph API. |
+| `WHATSAPP_PHONE_NUMBER_ID` | empty | WhatsApp Business phone number id. |
+| `WHATSAPP_APP_SECRET` | empty | App secret used to verify webhook signatures. |
+| `WHATSAPP_API_VERSION` | `v21.0` | Graph API version. |
 
 ## Adapt it to another business
 
@@ -89,6 +116,7 @@ Edit them and restart; the tools, the categories in the tool schema and the syst
 | `GET` | `/api/orders` | Latest placed orders (needs `X-Admin-Token`). |
 | `GET` | `/api/restaurant` | Restaurant name and assistant mode. |
 | `GET` | `/health` | Health check. |
+| `GET`/`POST` | `/webhooks/whatsapp` | WhatsApp Cloud API webhook (only when WhatsApp is configured). |
 
 Interactive docs at `/api/docs`.
 
@@ -99,7 +127,7 @@ pytest -q
 ruff check . && ruff format --check .
 ```
 
-The test suite covers the order rules, every tool, the Claude tool loop (with a fake API client, so no key and no cost), refusals and API errors, the demo assistant and the HTTP API. CI runs lint, tests and a Docker build with a smoke test on every push.
+The test suite covers the order rules, every tool, the Claude tool loop (with a fake API client, so no key and no cost), refusals and API errors, the demo assistant, the HTTP API and the WhatsApp webhook. CI runs lint, tests and a Docker build with a smoke test on every push.
 
 ## Project layout
 
@@ -108,6 +136,7 @@ app/
   main.py        HTTP API and conversation store
   assistant.py   Claude tool loop and the demo assistant
   tools.py       Tool schemas and their implementation
+  whatsapp.py    WhatsApp Cloud API webhook parsing, signature check and sender
   orders.py      Cart, totals and SQLite storage
   menu.py        Restaurant data and menu search
   config.py      Settings from environment variables
