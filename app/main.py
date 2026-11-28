@@ -1,13 +1,14 @@
 """HTTP API and web chat."""
 
+import json
 import logging
 import secrets
 import threading
 from collections import OrderedDict
 from typing import Any
 
-from fastapi import FastAPI, Header, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Query, Request
+from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -15,11 +16,20 @@ from app.assistant import ClaudeAssistant, Conversation, DemoAssistant
 from app.config import PROJECT_ROOT, Settings, load_settings
 from app.menu import Restaurant
 from app.orders import OrderRepository
+from app.whatsapp import (
+    UNSUPPORTED_MESSAGE_REPLY,
+    IncomingWhatsAppMessage,
+    WhatsAppConfig,
+    WhatsAppSender,
+    extract_messages,
+    signature_is_valid,
+)
 
 STATIC_DIR = PROJECT_ROOT / "app" / "static"
 MAX_CONVERSATIONS = 500
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+logger = logging.getLogger(__name__)
 
 
 class ChatRequest(BaseModel):
@@ -53,7 +63,11 @@ class ConversationStore:
             self._items.pop(session_id, None)
 
 
-def create_app(settings: Settings | None = None, claude_client: Any | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    claude_client: Any | None = None,
+    whatsapp_sender: Any | None = None,
+) -> FastAPI:
     settings = settings or load_settings()
     restaurant = Restaurant.from_directory(settings.data_dir)
     repository = OrderRepository(settings.database_path)
@@ -108,7 +122,69 @@ def create_app(settings: Settings | None = None, claude_client: Any | None = Non
             raise HTTPException(status_code=401, detail="Invalid admin token.")
         return {"orders": repository.list_recent()}
 
+    if settings.whatsapp:
+        add_whatsapp_routes(app, settings.whatsapp, assistant, conversations, whatsapp_sender)
+
     return app
+
+
+def add_whatsapp_routes(
+    app: FastAPI,
+    config: WhatsAppConfig,
+    assistant: Any,
+    conversations: ConversationStore,
+    sender: Any | None = None,
+) -> None:
+    sender = sender or WhatsAppSender(config)
+    # Meta retries deliveries, so the same message can arrive more than once.
+    seen_message_ids: OrderedDict[str, None] = OrderedDict()
+    seen_lock = threading.Lock()
+
+    def is_new(message_id: str) -> bool:
+        with seen_lock:
+            if message_id in seen_message_ids:
+                return False
+            seen_message_ids[message_id] = None
+            if len(seen_message_ids) > 2000:
+                seen_message_ids.popitem(last=False)
+            return True
+
+    def answer(message: IncomingWhatsAppMessage) -> None:
+        conversation, lock = conversations.get(f"wa-{message.sender}")
+        with lock:
+            text = assistant.reply(conversation, message.text).text if message.text else UNSUPPORTED_MESSAGE_REPLY
+        try:
+            sender.send_text(message.sender, text)
+        except Exception:
+            # Logged without the customer's number or text.
+            logger.exception("Could not send the WhatsApp reply for message %s", message.message_id)
+
+    @app.get("/webhooks/whatsapp", include_in_schema=False)
+    def verify_webhook(
+        mode: str = Query(default="", alias="hub.mode"),
+        token: str = Query(default="", alias="hub.verify_token"),
+        challenge: str = Query(default="", alias="hub.challenge"),
+    ) -> PlainTextResponse:
+        """Meta calls this once when the webhook is registered in the developer dashboard."""
+        if mode == "subscribe" and secrets.compare_digest(token, config.verify_token):
+            return PlainTextResponse(challenge)
+        raise HTTPException(status_code=403, detail="Verification failed.")
+
+    @app.post("/webhooks/whatsapp", include_in_schema=False)
+    async def receive_webhook(request: Request, background_tasks: BackgroundTasks) -> dict:
+        body = await request.body()
+        if not signature_is_valid(config.app_secret, body, request.headers.get("X-Hub-Signature-256")):
+            raise HTTPException(status_code=401, detail="Invalid signature.")
+        try:
+            payload = json.loads(body)
+        except json.JSONDecodeError as error:
+            raise HTTPException(status_code=400, detail="Invalid JSON.") from error
+
+        new_messages = [message for message in extract_messages(payload) if is_new(message.message_id)]
+        # Answer after responding: Meta expects a fast 200, and the assistant may take a few seconds.
+        for message in new_messages:
+            background_tasks.add_task(answer, message)
+        return {"received": len(new_messages)}
 
 
 app = create_app()

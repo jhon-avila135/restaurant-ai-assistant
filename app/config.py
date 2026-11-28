@@ -4,6 +4,8 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+from app.whatsapp import WhatsAppConfig, load_whatsapp_config
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 VALID_EFFORTS = {"low", "medium", "high", "xhigh", "max"}
@@ -17,6 +19,7 @@ class Settings:
     effort: str
     admin_token: str | None
     use_claude: bool
+    whatsapp: WhatsAppConfig | None = None
 
 
 def load_settings() -> Settings:
@@ -36,4 +39,5 @@ def load_settings() -> Settings:
         effort=effort,
         admin_token=os.getenv("ADMIN_TOKEN") or None,
         use_claude=has_credentials and not force_demo,
+        whatsapp=load_whatsapp_config(),
     )
