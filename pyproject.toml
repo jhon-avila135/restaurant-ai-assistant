@@ -1,0 +1,18 @@
+[project]
+name = "restaurant-ai-assistant"
+version = "1.0.0"
+description = "AI ordering assistant for restaurants: answers questions and takes pickup orders with Claude tool use."
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+# Line length is handled by the formatter; long prompt strings stay readable as written.
+ignore = ["E501"]

@@ -1,0 +1,20 @@
+{
+  "name": "Brasa & Leña",
+  "description": "Restaurante de parrilla y comida ecuatoriana (negocio ficticio para la demo).",
+  "city": "Quito, Ecuador",
+  "address": "Av. Ejemplo N12-34 y Calle Demo",
+  "currency": "USD",
+  "hours": {
+    "lunes": "cerrado",
+    "martes a jueves": "12:00 - 22:00",
+    "viernes y sábado": "12:00 - 23:00",
+    "domingo": "12:00 - 17:00"
+  },
+  "pickup_only": true,
+  "faq": {
+    "reservas": "Las reservas para grupos de más de 8 personas se hacen por teléfono con un día de anticipación.",
+    "pagos": "Aceptamos efectivo, tarjeta de crédito o débito y transferencia.",
+    "parqueadero": "Tenemos parqueadero gratuito para clientes.",
+    "delivery": "Por ahora solo atendemos pedidos para retirar en el local."
+  }
+}

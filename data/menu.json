@@ -1,0 +1,15 @@
+[
+  {"id": "parrillada-personal", "name": "Parrillada personal", "category": "parrillas", "price": 14.50, "description": "Lomo fino, chorizo, pollo y costilla con papas y ensalada.", "tags": []},
+  {"id": "parrillada-familiar", "name": "Parrillada familiar (4 personas)", "category": "parrillas", "price": 48.00, "description": "Cuatro cortes de res, cerdo y pollo con chorizos, papas, menestra y ensalada.", "tags": []},
+  {"id": "lomo-fino", "name": "Lomo fino a la brasa", "category": "parrillas", "price": 16.00, "description": "300 g de lomo con chimichurri, papas fritas y ensalada.", "tags": ["sin gluten"]},
+  {"id": "costillas-bbq", "name": "Costillas BBQ", "category": "parrillas", "price": 13.50, "description": "Costillas de cerdo glaseadas con salsa BBQ de la casa y maduro asado.", "tags": []},
+  {"id": "seco-de-pollo", "name": "Seco de pollo", "category": "platos tipicos", "price": 8.50, "description": "Pollo en salsa de naranjilla con arroz, aguacate y maduro.", "tags": ["sin gluten"]},
+  {"id": "llapingachos", "name": "Llapingachos", "category": "platos tipicos", "price": 9.00, "description": "Tortillas de papa con queso, chorizo, huevo frito, aguacate y salsa de maní.", "tags": ["vegetariano sin chorizo"]},
+  {"id": "ensalada-quinua", "name": "Ensalada de quinua", "category": "platos tipicos", "price": 7.50, "description": "Quinua, aguacate, tomate, pepino, queso fresco y vinagreta de limón.", "tags": ["vegetariano", "sin gluten"]},
+  {"id": "papas-fritas", "name": "Papas fritas", "category": "acompanantes", "price": 3.00, "description": "Porción de papas fritas.", "tags": ["vegetariano"]},
+  {"id": "maduro-con-queso", "name": "Maduro asado con queso", "category": "acompanantes", "price": 3.50, "description": "Plátano maduro a la brasa con queso.", "tags": ["vegetariano", "sin gluten"]},
+  {"id": "limonada", "name": "Limonada natural", "category": "bebidas", "price": 2.50, "description": "Vaso de 500 ml.", "tags": ["vegano"]},
+  {"id": "jugo-naranjilla", "name": "Jugo de naranjilla", "category": "bebidas", "price": 2.75, "description": "Vaso de 500 ml.", "tags": ["vegano"]},
+  {"id": "cola", "name": "Gaseosa", "category": "bebidas", "price": 1.75, "description": "Lata de 355 ml.", "tags": ["vegano"]},
+  {"id": "tres-leches", "name": "Torta tres leches", "category": "postres", "price": 4.00, "description": "Porción individual.", "tags": ["vegetariano"]}
+]
