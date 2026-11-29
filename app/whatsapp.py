@@ -72,6 +72,20 @@ def extract_messages(payload: dict) -> list[IncomingWhatsAppMessage]:
     return messages
 
 
+def extract_delivery_errors(payload: dict) -> list[str]:
+    """Describe failed deliveries reported by Meta, without phone numbers or message text."""
+    problems = []
+    for entry in payload.get("entry", []):
+        for change in entry.get("changes", []):
+            for status in change.get("value", {}).get("statuses", []):
+                if status.get("status") != "failed":
+                    continue
+                for error in status.get("errors", []) or [{}]:
+                    details = error.get("error_data", {}).get("details", "")
+                    problems.append(f"{error.get('code')} {error.get('title', '')} {details}".strip())
+    return problems
+
+
 class WhatsAppSender:
     def __init__(self, config: WhatsAppConfig, client: httpx.Client | None = None):
         self._config = config

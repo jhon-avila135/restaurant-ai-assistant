@@ -21,6 +21,7 @@ from app.whatsapp import (
     IncomingWhatsAppMessage,
     WhatsAppConfig,
     WhatsAppSender,
+    extract_delivery_errors,
     extract_messages,
     signature_is_valid,
 )
@@ -179,6 +180,9 @@ def add_whatsapp_routes(
             payload = json.loads(body)
         except json.JSONDecodeError as error:
             raise HTTPException(status_code=400, detail="Invalid JSON.") from error
+
+        for problem in extract_delivery_errors(payload):
+            logger.warning("WhatsApp delivery failed: %s", problem)
 
         new_messages = [message for message in extract_messages(payload) if is_new(message.message_id)]
         # Answer after responding: Meta expects a fast 200, and the assistant may take a few seconds.

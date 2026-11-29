@@ -11,6 +11,7 @@ from app.whatsapp import (
     UNSUPPORTED_MESSAGE_REPLY,
     WhatsAppConfig,
     WhatsAppSender,
+    extract_delivery_errors,
     extract_messages,
     signature_is_valid,
 )
@@ -159,3 +160,38 @@ def test_sender_calls_the_graph_api_with_the_expected_request():
         "type": "text",
         "text": {"body": "Hola"},
     }
+
+
+def test_failed_deliveries_are_described_without_personal_data():
+    payload = {
+        "entry": [
+            {
+                "changes": [
+                    {
+                        "value": {
+                            "statuses": [
+                                {
+                                    "id": "wamid.1",
+                                    "status": "failed",
+                                    "recipient_id": CUSTOMER,
+                                    "errors": [
+                                        {
+                                            "code": 131030,
+                                            "title": "Recipient phone number not in allowed list",
+                                            "error_data": {"details": "Add the number to the allowed list"},
+                                        }
+                                    ],
+                                },
+                                {"id": "wamid.2", "status": "delivered", "recipient_id": CUSTOMER},
+                            ]
+                        }
+                    }
+                ]
+            }
+        ]
+    }
+
+    problems = extract_delivery_errors(payload)
+
+    assert problems == ["131030 Recipient phone number not in allowed list Add the number to the allowed list"]
+    assert CUSTOMER not in problems[0]
