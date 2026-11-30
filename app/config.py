@@ -4,6 +4,7 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+from app.twilio_whatsapp import TwilioConfig, load_twilio_config
 from app.whatsapp import WhatsAppConfig, load_whatsapp_config
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -20,6 +21,7 @@ class Settings:
     admin_token: str | None
     use_claude: bool
     whatsapp: WhatsAppConfig | None = None
+    twilio: TwilioConfig | None = None
 
 
 def load_settings() -> Settings:
@@ -40,4 +42,5 @@ def load_settings() -> Settings:
         admin_token=os.getenv("ADMIN_TOKEN") or None,
         use_claude=has_credentials and not force_demo,
         whatsapp=load_whatsapp_config(),
+        twilio=load_twilio_config(),
     )

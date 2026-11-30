@@ -8,7 +8,8 @@ from collections import OrderedDict
 from typing import Any
 
 from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Query, Request
-from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -16,6 +17,8 @@ from app.assistant import ClaudeAssistant, Conversation, DemoAssistant
 from app.config import PROJECT_ROOT, Settings, load_settings
 from app.menu import Restaurant
 from app.orders import OrderRepository
+from app.twilio_whatsapp import TwilioConfig, extract_message, parse_form, twiml_reply
+from app.twilio_whatsapp import signature_is_valid as twilio_signature_is_valid
 from app.whatsapp import (
     UNSUPPORTED_MESSAGE_REPLY,
     IncomingWhatsAppMessage,
@@ -125,8 +128,37 @@ def create_app(
 
     if settings.whatsapp:
         add_whatsapp_routes(app, settings.whatsapp, assistant, conversations, whatsapp_sender)
+    if settings.twilio:
+        add_twilio_routes(app, settings.twilio, assistant, conversations)
 
     return app
+
+
+def add_twilio_routes(app: FastAPI, config: TwilioConfig, assistant: Any, conversations: ConversationStore) -> None:
+    """WhatsApp through Twilio: the reply goes back in the webhook response as TwiML."""
+
+    def answer(conversation_id: str, text: str | None) -> str:
+        if not text:
+            return UNSUPPORTED_MESSAGE_REPLY
+        conversation, lock = conversations.get(conversation_id)
+        with lock:
+            return assistant.reply(conversation, text).text
+
+    @app.post("/webhooks/twilio", include_in_schema=False)
+    async def receive_twilio(request: Request) -> Response:
+        params = parse_form(await request.body())
+        signature = request.headers.get("X-Twilio-Signature")
+        if not twilio_signature_is_valid(config.auth_token, config.webhook_url, params, signature):
+            raise HTTPException(status_code=401, detail="Invalid signature.")
+
+        message = extract_message(params)
+        if message is None:
+            # Status callbacks and other events: acknowledge with an empty TwiML response.
+            return Response('<?xml version="1.0" encoding="UTF-8"?><Response/>', media_type="application/xml")
+
+        # The assistant may call Claude, which blocks: run it outside the event loop.
+        text = await run_in_threadpool(answer, f"tw-{message.sender}", message.text)
+        return Response(twiml_reply(text), media_type="application/xml")
 
 
 def add_whatsapp_routes(

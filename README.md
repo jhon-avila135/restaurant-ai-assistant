@@ -82,6 +82,20 @@ Setup:
 
 The WhatsApp channel is covered by tests that replay Meta's webhook payloads and check the exact Graph API request sent back.
 
+### WhatsApp through Twilio (live demos)
+
+Meta asks a business to verify itself before its number can send messages. For demos before that, the same assistant also answers through the **Twilio WhatsApp sandbox**:
+
+```
+Customer on WhatsApp ──► Twilio ──► POST /webhooks/twilio ──► assistant ──► TwiML reply ──► WhatsApp
+```
+
+- The reply travels back in the webhook response (TwiML), so no outgoing API call or extra credentials are needed.
+- Every request must carry a valid `X-Twilio-Signature` made with your auth token. The check is tested against a signature produced by Twilio's official validator.
+- Each WhatsApp number gets its own conversation and order, as on the other channels.
+
+Setup: set `TWILIO_AUTH_TOKEN` and `TWILIO_WEBHOOK_URL` (the exact public URL of `/webhooks/twilio`), then paste that URL in the Twilio console under **Messaging → Try it out → WhatsApp sandbox → When a message comes in** (method `POST`).
+
 ## Configuration
 
 | Variable | Default | Purpose |
@@ -97,6 +111,8 @@ The WhatsApp channel is covered by tests that replay Meta's webhook payloads and
 | `WHATSAPP_PHONE_NUMBER_ID` | empty | WhatsApp Business phone number id. |
 | `WHATSAPP_APP_SECRET` | empty | App secret used to verify webhook signatures. |
 | `WHATSAPP_API_VERSION` | `v21.0` | Graph API version. |
+| `TWILIO_AUTH_TOKEN` | empty | Twilio auth token, used to verify webhook signatures. |
+| `TWILIO_WEBHOOK_URL` | empty | Public URL of `/webhooks/twilio`, exactly as entered in Twilio. |
 
 ## Adapt it to another business
 
@@ -117,6 +133,7 @@ Edit them and restart; the tools, the categories in the tool schema and the syst
 | `GET` | `/api/restaurant` | Restaurant name and assistant mode. |
 | `GET` | `/health` | Health check. |
 | `GET`/`POST` | `/webhooks/whatsapp` | WhatsApp Cloud API webhook (only when WhatsApp is configured). |
+| `POST` | `/webhooks/twilio` | Twilio WhatsApp webhook (only when Twilio is configured). |
 
 Interactive docs at `/api/docs`.
 
@@ -127,7 +144,7 @@ pytest -q
 ruff check . && ruff format --check .
 ```
 
-The test suite covers the order rules, every tool, the Claude tool loop (with a fake API client, so no key and no cost), refusals and API errors, the demo assistant, the HTTP API and the WhatsApp webhook. CI runs lint, tests and a Docker build with a smoke test on every push.
+The test suite covers the order rules, every tool, the Claude tool loop (with a fake API client, so no key and no cost), refusals and API errors, the demo assistant, the HTTP API and both WhatsApp webhooks (Meta and Twilio). CI runs lint, tests and a Docker build with a smoke test on every push.
 
 ## Project layout
 
@@ -137,6 +154,7 @@ app/
   assistant.py   Claude tool loop and the demo assistant
   tools.py       Tool schemas and their implementation
   whatsapp.py    WhatsApp Cloud API webhook parsing, signature check and sender
+  twilio_whatsapp.py  Twilio WhatsApp webhook parsing, signature check and TwiML reply
   orders.py      Cart, totals and SQLite storage
   menu.py        Restaurant data and menu search
   config.py      Settings from environment variables
